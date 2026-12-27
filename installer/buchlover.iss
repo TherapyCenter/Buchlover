@@ -1,6 +1,6 @@
 ; Inno Setup Skript für Buchlover – wird von installer/build.py aufgerufen
 #ifndef AppVer
-  #define AppVer "1.2.0"
+  #define AppVer "1.3.0"
 #endif
 #define AppName "Buchlover"
 #define Port "8765"

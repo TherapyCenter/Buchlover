@@ -1,0 +1,118 @@
+/* Buchlover – Farben und Maße. Die Attribute an <html> setzt theme.js; auch das Handbuch lädt diese Datei.
+   Je Farbe gibt es einen Akzent; alle Flächen werden daraus gemischt, dadurch teilen sich Hell und Dunkel die Regeln. */
+
+:root {
+  --accent: #1b5fc4; --accent2: #3b82e6; --prim: #1b5fc4; --prim-ink: #ffffff; --nav-base: #12243d; --nav-ink: #c3cede;
+
+  --bg: color-mix(in srgb, var(--accent) 5%, #f3f4f6);
+  --surface: #ffffff;
+  --surface2: color-mix(in srgb, var(--accent) 3%, #f7f8f9);
+  --field: #ffffff;
+  --line: color-mix(in srgb, var(--accent) 9%, #d8dce1);
+  --ink: #18202b; --ink2: #465161; --muted: #5a6675;
+  --accent-soft: color-mix(in srgb, var(--accent) 10%, #ffffff);
+  --sel: color-mix(in srgb, var(--accent) 16%, #ffffff);
+  --row-alt: color-mix(in srgb, var(--accent) 2.5%, #fbfbfc);
+  --danger: #b3261e; --bar: var(--accent2); --star: #b7800b;
+  --loaned: #f6e4c8; --wish: #f7efb4; --member: #dcefd9; --nonmember: #ececec;
+  --shadow: 0 1px 2px rgba(15, 25, 40, .08), 0 12px 32px rgba(15, 25, 40, .2);
+  --lift: 0 1px 2px rgba(15, 25, 40, .06);
+
+  /* Kopfzeile und Navigation */
+  --nav-bg: var(--nav-base); --nav-text: var(--nav-ink); --nav-strong: #ffffff; --nav-line: rgba(255, 255, 255, .18);
+  --nav-hover: rgba(255, 255, 255, .1); --nav-act: var(--prim); --nav-act-text: var(--prim-ink); --nav-field: rgba(255, 255, 255, .12); --nav-scheme: dark;
+
+  /* Maße */
+  --font: 14px; --radius: 6px; --radius-l: 8px; --bw: 1px;
+  --pad: 5px 11px; --pad-field: 5px 8px; --cell: 5px 8px; --gap: 12px; --nav-w: 208px; --nav-pad: 7px 11px;
+  color-scheme: light;
+}
+:root[data-theme="dark"] {
+  --accent: #7ab0f7; --accent2: #4f8fe6; --prim: #2a68c5; --nav-base: #0c1420;
+  --bg: color-mix(in srgb, var(--accent2) 7%, #111418);
+  --surface: color-mix(in srgb, var(--accent2) 6%, #191d22);
+  --surface2: color-mix(in srgb, var(--accent2) 8%, #20252c);
+  --field: color-mix(in srgb, var(--accent2) 5%, #121519);
+  --line: color-mix(in srgb, var(--accent2) 13%, #363d46);
+  --ink: #e4e8ee; --ink2: #c0c8d2; --muted: #a0abb8;
+  --accent-soft: color-mix(in srgb, var(--accent2) 20%, #191d22);
+  --sel: color-mix(in srgb, var(--accent2) 34%, #191d22);
+  --row-alt: color-mix(in srgb, var(--accent2) 7%, #1d2127);
+  --danger: #f5948b; --star: #e6b23c;
+  --loaned: #4d3c1e; --wish: #4a4418; --member: #24452a; --nonmember: #2a2a2a;
+  --shadow: 0 1px 2px rgba(0, 0, 0, .4), 0 14px 36px rgba(0, 0, 0, .55);
+  --lift: none;
+  color-scheme: dark;
+}
+
+/* ---------- Farben ---------- */
+:root[data-farbe="petrol"] { --accent: #0b7285; --accent2: #1f9db3; --prim: #0b7285; --nav-base: #0c2a31; --nav-ink: #bdd2d7; }
+:root[data-farbe="gruen"] { --accent: #17734c; --accent2: #2fa471; --prim: #17734c; --nav-base: #10291f; --nav-ink: #c0d3c9; }
+:root[data-farbe="oliv"] { --accent: #5f6b1c; --accent2: #8c9b35; --prim: #5f6b1c; --nav-base: #23270f; --nav-ink: #d0d4bd; }
+:root[data-farbe="orange"] { --accent: #b34a00; --accent2: #e07b2c; --prim: #b34a00; --nav-base: #2b1c12; --nav-ink: #dbcdc2; }
+:root[data-farbe="rot"] { --accent: #c0241c; --accent2: #e2554b; --prim: #c0241c; --nav-base: #2a1614; --nav-ink: #dcc9c7; }
+:root[data-farbe="bordeaux"] { --accent: #9e2339; --accent2: #cd4a60; --prim: #9e2339; --nav-base: #2e141a; --nav-ink: #dcc8cc; }
+:root[data-farbe="violett"] { --accent: #6a42b8; --accent2: #916cdb; --prim: #6a42b8; --nav-base: #221839; --nav-ink: #cec6de; }
+:root[data-farbe="mokka"] { --accent: #79533a; --accent2: #a87d60; --prim: #79533a; --nav-base: #29201a; --nav-ink: #d6ccc4; }
+:root[data-farbe="graphit"] { --accent: #44546a; --accent2: #6b7f99; --prim: #44546a; --nav-base: #1d2127; --nav-ink: #c9ced6; }
+:root[data-theme="dark"][data-farbe="petrol"] { --accent: #6acbdc; --accent2: #1f8ea3; --prim: #11778a; --nav-base: #09171b; }
+:root[data-theme="dark"][data-farbe="gruen"] { --accent: #6fd3a4; --accent2: #2e9a6c; --prim: #1f7d55; --nav-base: #0b1712; }
+:root[data-theme="dark"][data-farbe="oliv"] { --accent: #c3d06b; --accent2: #85932f; --prim: #66731f; --nav-base: #14160a; }
+:root[data-theme="dark"][data-farbe="orange"] { --accent: #f6a566; --accent2: #cf6a1c; --prim: #b04c06; --nav-base: #180f09; }
+:root[data-theme="dark"][data-farbe="rot"] { --accent: #f8958d; --accent2: #cf453b; --prim: #b92f26; --nav-base: #180c0b; }
+:root[data-theme="dark"][data-farbe="bordeaux"] { --accent: #f394a3; --accent2: #c04a5e; --prim: #a93349; --nav-base: #180c0f; }
+:root[data-theme="dark"][data-farbe="violett"] { --accent: #bda1f3; --accent2: #8460cf; --prim: #704bbd; --nav-base: #130e1f; }
+:root[data-theme="dark"][data-farbe="mokka"] { --accent: #d9b195; --accent2: #98694a; --prim: #83593d; --nav-base: #16110e; }
+:root[data-theme="dark"][data-farbe="graphit"] { --accent: #b3c1d3; --accent2: #6f8098; --prim: #53647b; --nav-base: #101215; }
+
+/* ---------- Designs ---------- */
+/* helle Navigation */
+:root:is([data-design="hell"], [data-design="klassisch"], [data-design="kontrast"]) {
+  --nav-bg: var(--surface); --nav-text: var(--ink); --nav-strong: var(--ink); --nav-line: var(--line);
+  --nav-hover: var(--accent-soft); --nav-act: var(--sel); --nav-act-text: color-mix(in srgb, var(--accent) 60%, var(--ink)); --nav-field: var(--field); --nav-scheme: inherit;
+}
+
+/* Aussehen bis Version 1.2: Papierton, Registerkarten oben (Anordnung in style.css) */
+:root[data-design="klassisch"] {
+  --bg: #f4f1ea; --surface2: #f8f6f1; --line: #ddd7cb; --ink: #23211d; --ink2: #5b574f; --muted: #6f6a60; --row-alt: #faf8f4;
+  --loaned: #f2e3cc; --wish: #f6efb8; --member: #e0eedb; --lift: none;
+}
+:root[data-design="klassisch"][data-farbe="blau"] { --accent: #315c86; --accent2: #4a7bab; --prim: #315c86; }
+:root[data-design="klassisch"][data-theme="dark"] {
+  --bg: #1b1d20; --surface: #24272b; --surface2: #2b2f34; --field: #1f2225; --line: #3a3f45; --ink: #ebe8e2; --ink2: #b9b4aa; --muted: #a39e94; --row-alt: #282b30;
+  --loaned: #4a3c26; --wish: #4a4520; --member: #2e4229;
+}
+:root[data-design="klassisch"][data-theme="dark"][data-farbe="blau"] { --accent: #7fa8d1; --accent2: #7fa8d1; --prim: #7fa8d1; --prim-ink: #10202f; }
+
+/* mehr Zeilen auf kleinen Bildschirmen */
+:root[data-design="kompakt"] {
+  --font: 13px; --radius: 4px; --radius-l: 5px; --pad: 2px 8px; --pad-field: 2px 6px; --cell: 2px 7px; --gap: 7px; --nav-w: 178px; --nav-pad: 3px 8px;
+}
+
+/* rund und luftig, gut auf Tablets */
+:root[data-design="weich"] {
+  --font: 14.5px; --radius: 11px; --radius-l: 16px; --pad: 8px 16px; --pad-field: 8px 12px; --cell: 9px 12px; --gap: 18px; --nav-w: 226px; --nav-pad: 10px 14px;
+  --lift: 0 1px 3px rgba(15, 25, 40, .07), 0 6px 18px rgba(15, 25, 40, .06);
+}
+:root[data-design="weich"][data-theme="dark"] { --lift: none; }
+
+/* kräftige Linien, keine blassen Grautöne, größere Schrift */
+:root[data-design="kontrast"] {
+  --font: 15.5px; --nav-w: 232px; --radius: 3px; --radius-l: 3px; --bw: 2px; --lift: none; --shadow: 0 0 0 2px var(--line);
+  --bg: #ffffff; --surface: #ffffff; --surface2: #f2f2f2; --row-alt: #ffffff; --field: #ffffff; --line: #000000; --ink: #000000; --ink2: #1a1a1a; --muted: #333333;
+  --accent: #003a9b; --accent2: #003a9b; --prim: #003a9b; --accent-soft: #e2ebfb; --sel: #ffe27a; --danger: #8c0000; --star: #7a4b00; --nav-act-text: #000000;
+}
+:root[data-design="kontrast"][data-theme="dark"] {
+  --bg: #000000; --surface: #000000; --surface2: #1c1c1c; --row-alt: #000000; --field: #000000; --line: #ffffff; --ink: #ffffff; --ink2: #eeeeee; --muted: #dddddd;
+  --accent: #ffd84a; --accent2: #ffd84a; --prim: #ffd84a; --prim-ink: #000000; --accent-soft: #2b2b2b; --sel: #4a3f00; --danger: #ff9b92; --star: #ffd84a; --nav-act-text: #ffffff;
+}
+
+/* ---------- Symbole ---------- */
+/* auch für die Vorschau in der Auswahl; deshalb setzt jede Auswahl zuerst alle Werte zurück */
+[data-symbole] { --i-show: inline-flex; --i-svg: block; --i-emoji: none; --i-stroke: 1.7; --i-fill: 0%; --i-tile: 0%; --i-pad: 0px; }
+[data-symbole="fein"] { --i-stroke: 1.1; }
+[data-symbole="kraeftig"] { --i-stroke: 2.5; }
+[data-symbole="zweifarbig"] { --i-fill: 28%; }
+[data-symbole="kacheln"] { --i-tile: 100%; --i-pad: 2px; --i-stroke: 1.9; }
+[data-symbole="bunt"] { --i-svg: none; --i-emoji: inline; }
+[data-symbole="ohne"] { --i-show: none; }

@@ -69,6 +69,8 @@ Vorschlagslisten bereits eingegebener Werte, BX automatisch „Nachname, Titel�
 
 ## Erweiterungen
 
+* **Darstellung:** 6 Designs (Modern, Hell, Klassisch, Kompakt, Weich, Hoher
+  Kontrast), 10 Farben, hell/dunkel/automatisch und 7 Symbolsätze
 * **Mehrsprachig:** Oberfläche auf Deutsch, Englisch, Spanisch, Französisch,
   Russisch und Chinesisch (Auswahl oben rechts)
 * **Updates:** Versionsanzeige, Hinweis auf neue Versionen (abschaltbar),
@@ -86,7 +88,7 @@ Vorschlagslisten bereits eingegebener Werte, BX automatisch „Nachname, Titel�
 * Lesestatus, eigene Sterne-Bewertung, Notizen
 * Statistik, Dublettenprüfung, Mitwirkende zusammenführen
 * Export CSV (Excel) und HTML-Buchliste mit Covern (Smartphone/Druck/PDF)
-* Backup als ZIP, Hell/Dunkel-Modus, Direktlinks (`#book=Nr`)
+* Backup als ZIP, Direktlinks (`#book=Nr`)
 
 ## Aufbau
 
@@ -98,7 +100,8 @@ Vorschlagslisten bereits eingegebener Werte, BX automatisch „Nachname, Titel�
 * `buchlover/logic.py` – Suche, Gruppen-Engine, Online-Abfrage, Statistik, Export
 * `buchlover/server.py` – lokaler HTTP-Server + JSON-API
 * `buchlover/static/` – Oberfläche (HTML/CSS/JS, ohne Fremdbibliotheken),
-  Übersetzungen in `static/i18n.js`
+  Übersetzungen in `static/i18n.js`, Darstellung in `static/theme.js` und
+  `static/themes.css`, Symbole in `static/icons.js`
 * `buchlover/mdview.py` – Anzeige des Handbuchs in der Oberfläche
 * `buchlover/window.py` – eigenes Programmfenster (App-Modus von Edge/Chrome), Fenster schließen = beenden
 * `installer/` – Windows-Installer (`build.py`, Inno Setup) und Linux/macOS-Pakete (`build_unix.py`)

@@ -253,8 +253,12 @@ class Database:
 
     def x(self, sql, params=()):
         with self._lock:
-            cur = self.conn.execute(sql, params)
-            self.conn.commit()
+            try:
+                cur = self.conn.execute(sql, params)
+                self.conn.commit()
+            except Exception:
+                self.conn.rollback()      # sonst bliebe eine offene Transaktion zurück
+                raise
             return cur
 
     def tx(self):
@@ -309,7 +313,11 @@ class _Tx:
 
     def __enter__(self):
         self.db._lock.acquire()
-        self.db.conn.execute("BEGIN")
+        try:
+            self.db.conn.execute("BEGIN")
+        except Exception:
+            self.db._lock.release()       # __exit__ läuft dann nicht – Sperre selbst lösen
+            raise
         return self.db.conn
 
     def __exit__(self, et, ev, tb):

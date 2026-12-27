@@ -352,7 +352,8 @@ def text_page(path, title="", dark=False):
     import html as _html
     with open(path, "rb") as fh:
         raw = fh.read(30 * 1024 * 1024)
-    for enc in ("utf-8-sig", "cp1252", "latin-1"):
+    utf16 = raw[:2] in (b"\xff\xfe", b"\xfe\xff")
+    for enc in (("utf-16",) if utf16 else ()) + ("utf-8-sig", "cp1252", "latin-1"):
         try:
             text = raw.decode(enc)
             break
@@ -472,7 +473,7 @@ def find_for_book(book, dirs, limit=12):
 def scan_library(db, dirs, apply=False, create=False, on_create=None):
     """Ordner nach eBooks durchsuchen und Büchern zuordnen bzw. neue Bücher anlegen."""
     books = db.q("SELECT id, isbn, ean, author, ax, title, ebook_path FROM books")
-    linked = {os.path.normcase(os.path.abspath(b["ebook_path"])) for b in books if b["ebook_path"]}
+    linked = {os.path.normcase(os.path.abspath(norm_path(b["ebook_path"]))) for b in books if b["ebook_path"]}
     by_isbn, by_title = {}, {}
     for b in books:
         if b["ebook_path"]:

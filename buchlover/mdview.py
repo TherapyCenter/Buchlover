@@ -173,9 +173,10 @@ PAGE = """<!doctype html>
 <html lang="{lang}"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{title}</title>
+<link rel="icon" href="data:,">
+<script src="/theme.js"></script>
 <style>
-:root {{ --bg:#f4f1ea; --surface:#fff; --ink:#23211d; --ink2:#5b574f; --line:#ddd7cb; --accent:#315c86; --code:#f1ede4; }}
-@media (prefers-color-scheme: dark) {{ :root {{ --bg:#1b1d20; --surface:#24272b; --ink:#ebe8e2; --ink2:#b9b4aa; --line:#3a3f45; --accent:#7fa8d1; --code:#2b2f34; }} }}
+:root {{ --bg:#f4f1ea; --surface:#fff; --ink:#23211d; --ink2:#5b574f; --line:#ddd7cb; --accent:#315c86; --surface2:#f1ede4; --radius-l:10px; }}
 * {{ box-sizing: border-box; }}
 body {{ margin:0; background:var(--bg); color:var(--ink); font:15px/1.6 "Segoe UI", system-ui, -apple-system, sans-serif; }}
 .wrap {{ display:grid; grid-template-columns: 250px minmax(0, 820px); gap:28px; max-width:1120px; margin:0 auto; padding:24px 16px; }}
@@ -183,19 +184,19 @@ nav {{ position:sticky; top:16px; align-self:start; font-size:13.5px; max-height
 nav a {{ display:block; color:var(--ink2); text-decoration:none; padding:3px 8px; border-radius:5px; }}
 nav a:hover {{ background:var(--surface); color:var(--ink); }}
 nav strong {{ display:block; padding:3px 8px 8px; }}
-main {{ background:var(--surface); border:1px solid var(--line); border-radius:10px; padding:8px 32px 32px; min-width:0; }}
+main {{ background:var(--surface); border:1px solid var(--line); border-radius:var(--radius-l); padding:8px 32px 32px; min-width:0; }}
 h1 {{ font-size:26px; }} h2 {{ font-size:20px; margin-top:36px; padding-top:12px; border-top:1px solid var(--line); }}
 h3 {{ font-size:16px; margin-top:24px; }} h4 {{ font-size:15px; }}
 a {{ color:var(--accent); }}
-code {{ background:var(--code); padding:1px 5px; border-radius:4px; font-size:13px; font-family:ui-monospace, Consolas, monospace; }}
-pre {{ background:var(--code); padding:12px 14px; border-radius:6px; overflow:auto; }} pre code {{ padding:0; background:none; }}
+code {{ background:var(--surface2); padding:1px 5px; border-radius:4px; font-size:13px; font-family:ui-monospace, Consolas, monospace; }}
+pre {{ background:var(--surface2); padding:12px 14px; border-radius:6px; overflow:auto; }} pre code {{ padding:0; background:none; }}
 table {{ border-collapse:collapse; width:100%; font-size:14px; margin:12px 0; }}
 th, td {{ border:1px solid var(--line); padding:6px 9px; text-align:left; vertical-align:top; }}
-th {{ background:var(--code); }}
-blockquote {{ margin:12px 0; padding:8px 14px; border-left:4px solid var(--accent); background:var(--code); border-radius:0 6px 6px 0; }}
+th {{ background:var(--surface2); }}
+blockquote {{ margin:12px 0; padding:8px 14px; border-left:4px solid var(--accent); background:var(--surface2); border-radius:0 6px 6px 0; }}
 @media (max-width: 800px) {{ .wrap {{ grid-template-columns: 1fr; }} nav {{ position:static; max-height:none; }} main {{ padding:4px 16px 24px; }} }}
 @media print {{ nav {{ display:none; }} .wrap {{ display:block; }} main {{ border:none; }} }}
-</style></head><body><div class="wrap">
+</style><link rel="stylesheet" href="/themes.css"></head><body><div class="wrap">
 <nav><strong>{contents}</strong>{toc}</nav>
 <main>{body}</main></div></body></html>"""
 

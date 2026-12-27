@@ -14,6 +14,7 @@ import urllib.request
 import xml.etree.ElementTree as ET
 import zipfile
 
+from . import __version__
 from .db import Database, sniff_mime
 
 # Suchfelder in Original-Reihenfolge (PRIV/Such_05): (Anzeige, SQL, Standard an)
@@ -67,6 +68,11 @@ def fold(s):
     return str(s).casefold()
 
 
+def like_pattern(term):
+    """Suchbegriff für LIKE … ESCAPE '\\': % und _ sind normale Zeichen."""
+    return "%" + re.sub(r"([\\%_])", r"\\\1", term.casefold()) + "%"
+
+
 def _snippet(text, term, width=60):
     text = re.sub(r"\s+", " ", str(text or ""))
     i = text.casefold().find(term)
@@ -82,13 +88,14 @@ def search(db: Database, term: str, fields=None):
     if not term:
         return {}
     found = {}
-    like = "%" + term.replace("%", r"\%").replace("_", r"\_") + "%"
+    like = like_pattern(term)
     enabled = set(f.lower() for f in fields) if fields else {f[0].lower() for f in SEARCH_FIELDS if f[2]}
     for label, sql, _ in SEARCH_FIELDS:
         if label.lower() not in enabled:
             continue
         with db._lock:
-            rows = db.conn.execute(sql, {"t": like}).fetchall()
+            rows = db.conn.execute(sql.replace("LIKE :t", "LIKE :t ESCAPE '\\'"),
+                                   {"t": like}).fetchall()
         for bid, val in rows:
             if bid not in found:
                 found[bid] = f"{label}: {_snippet(val, term)}"
@@ -216,7 +223,7 @@ def toggle_manual(db: Database, gid: int, book_id: int):
 
 # ------------------------------------------------------------- ISBN-Abfrage
 
-UA = "Buchlover/1.0 (+local book catalogue)"
+UA = f"Buchlover/{__version__} (+local book catalogue)"
 
 
 def _get(url, timeout=12):
@@ -526,7 +533,7 @@ def export_csv(db: Database, ids=None):
 
 def _rows(db, ids):
     rows = db.q("SELECT * FROM books ORDER BY coalesce(bx, author, title)")
-    if ids:
+    if ids is not None:                    # leere Auswahl = leere Liste, nicht alles
         order = {b: i for i, b in enumerate(ids)}
         rows = sorted((r for r in rows if r["id"] in order), key=lambda r: order[r["id"]])
     return rows
@@ -561,8 +568,8 @@ box-shadow:0 1px 2px #0002}} img{{width:64px;height:auto;border-radius:3px;flex:
     for r in rows:
         img = ""
         if with_covers:
-            im = db.one("SELECT mime,data FROM book_images WHERE book_id=? AND kind='cover'",
-                        (r["id"],))
+            im = db.one("SELECT mime,data FROM book_images WHERE book_id=? AND kind IN "
+                        "('cover','cover_small') ORDER BY kind LIMIT 1", (r["id"],))
             if im and im["data"] and len(im["data"]) < 600000:
                 img = (f'<img alt="" src="data:{im["mime"]};base64,'
                        f'{base64.b64encode(im["data"]).decode()}">')

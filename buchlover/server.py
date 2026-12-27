@@ -19,6 +19,8 @@ from .window import close_window, open_window
 HERE = os.path.dirname(os.path.abspath(__file__))
 STATIC = os.path.join(HERE, "static")
 
+STATIC_TYPES = {".html": "text/html", ".css": "text/css", ".js": "text/javascript"}
+
 SUB_TABLES = {
     "loans": ["book_id", "borrower", "loan_date", "due_date", "return_date", "remind", "note",
               "rating", "rating_comment"],
@@ -66,7 +68,7 @@ class App:
             "SELECT DISTINCT book_id FROM loans WHERE return_date IS NULL")}
         wish = {r["book_id"] for r in db.q("SELECT book_id FROM wishlist")}
         covers = {r["book_id"] for r in db.q(
-            "SELECT book_id FROM book_images WHERE kind='cover'")}
+            "SELECT book_id FROM book_images WHERE kind IN ('cover','cover_small')")}
         gid = qs.get("group")
         members = None
         if gid not in (None, ""):
@@ -97,8 +99,11 @@ class App:
         if sort not in SORTABLE:
             sort = "id"
         rev = qs.get("dir") == "desc"
-        out.sort(key=lambda r: _sortkey(r.get(sort)), reverse=rev)
-        return {"books": out, "total": db.one("SELECT count(*) n FROM books")["n"]}
+        # Bücher ohne Wert stehen in beiden Richtungen am Ende
+        filled = [r for r in out if r.get(sort) not in (None, "")]
+        empty = [r for r in out if r.get(sort) in (None, "")]
+        filled.sort(key=lambda r: _sortkey(r[sort]), reverse=rev)
+        return {"books": filled + empty, "total": db.one("SELECT count(*) n FROM books")["n"]}
 
     def get_book(self, bid):
         db = self.db
@@ -197,6 +202,8 @@ class App:
 
     def find_or_create_person(self, name, sort_name=None):
         db = self.db
+        if not name:
+            raise ApiError(400, "Name fehlt")
         hit = db.one("""SELECT id FROM persons WHERE fold(display_name)=fold(?) OR
             fold(sort_name)=fold(?) UNION SELECT person_id FROM person_aliases
             WHERE fold(alias)=fold(?) LIMIT 1""", (name, name, name))
@@ -244,11 +251,9 @@ class App:
 
 
 def _sortkey(v):
-    if v is None or v == "":
-        return (1, "")
     if isinstance(v, (int, float)):
-        return (0, f"{v:020.4f}")
-    return (0, str(v).casefold())
+        return f"{v:020.4f}"
+    return str(v).casefold()
 
 
 # ====================================================================== HTTP
@@ -338,6 +343,8 @@ class Handler(BaseHTTPRequestHandler):
             self._send(404, {"error": "Nicht gefunden"})
         except ApiError as e:
             self._send(e.status, {"error": str(e)})
+        except ConnectionError:            # Browser hat die Anfrage abgebrochen
+            self.close_connection = True
         except FileNotFoundError as e:
             self._send(400, {"error": str(e)})
         except Exception as e:  # noqa
@@ -360,9 +367,10 @@ class Handler(BaseHTTPRequestHandler):
         if path in ("/", ""):
             path = "/index.html"
         full = os.path.abspath(os.path.join(STATIC, path.lstrip("/")))
-        if not full.startswith(STATIC) or not os.path.isfile(full):
+        if not full.startswith(STATIC + os.sep) or not os.path.isfile(full):
             return self._send(404, {"error": "Nicht gefunden"})
-        ctype = mimetypes.guess_type(full)[0] or "application/octet-stream"
+        # nicht der Windows-Registry überlassen: dort steht für .js/.css oft ein falscher Typ
+        ctype = STATIC_TYPES.get(os.path.splitext(full)[1]) or mimetypes.guess_type(full)[0] or "application/octet-stream"
         if ctype.startswith("text/") or ctype.endswith("javascript"):
             ctype += "; charset=utf-8"
         with open(full, "rb") as fh:
@@ -573,10 +581,11 @@ def _persons(h, qs):
         (SELECT count(*) FROM book_persons bp WHERE bp.person_id=p.id) AS books,
         (p.biography IS NOT NULL AND p.biography<>'') AS has_bio,
         EXISTS(SELECT 1 FROM person_images i WHERE i.person_id=p.id) AS has_image
-        FROM persons p WHERE ?='' OR fold(p.sort_name) LIKE ? OR fold(p.display_name) LIKE ?
-        OR p.id IN (SELECT person_id FROM person_aliases WHERE fold(alias) LIKE ?)
+        FROM persons p WHERE ?='' OR fold(p.sort_name) LIKE ? ESCAPE '\\'
+        OR fold(p.display_name) LIKE ? ESCAPE '\\'
+        OR p.id IN (SELECT person_id FROM person_aliases WHERE fold(alias) LIKE ? ESCAPE '\\')
         ORDER BY fold(coalesce(p.sort_name,p.display_name))""",
-                     (q,) + ("%" + q.casefold() + "%",) * 3)
+                     (q,) + (logic.like_pattern(q),) * 3)
     h._send(200, rows)
 
 
@@ -621,7 +630,13 @@ def _person_merge(h, qs, pid, into):
     """Schreibfehler bereinigen: Person pid in Person 'into' aufgehen lassen."""
     pid, into = int(pid), int(into)
     db = A(h).db
+    if pid == into or not db.one("SELECT 1 FROM persons WHERE id=?", (into,)):
+        raise ApiError(404, "Mitwirkender nicht gefunden")
     with db.tx() as c:
+        # Biographie und Bild übernehmen, wenn das Ziel noch keine hat
+        c.execute("""UPDATE persons SET biography=(SELECT biography FROM persons WHERE id=?)
+            WHERE id=? AND coalesce(biography,'')=''""", (pid, into))
+        c.execute("UPDATE OR IGNORE person_images SET person_id=? WHERE person_id=?", (into, pid))
         c.execute("UPDATE OR IGNORE book_persons SET person_id=? WHERE person_id=?", (into, pid))
         for n in c.execute("SELECT display_name, sort_name FROM persons WHERE id=?", (pid,)).fetchone() or []:
             if n:
@@ -742,11 +757,16 @@ def _group_toggle(h, qs, gid, bid):
 def _group_copy(h, qs, gid, target):
     db = A(h).db
     gid, target = int(gid), int(target)
-    if db.one("SELECT name FROM groups WHERE id=?", (target,))["name"]:
+    tg = db.one("SELECT name FROM groups WHERE id=?", (target,))
+    if not tg:
+        raise ApiError(404, "Gruppe unbekannt")
+    if tg["name"] or gid == target:
         raise ApiError(409, "Zielgruppe ist nicht leer")
     with db.tx() as c:
         name = c.execute("SELECT name FROM groups WHERE id=?", (gid,)).fetchone()[0]
         c.execute("UPDATE groups SET name=? WHERE id=?", ((name or "") + " (Kopie)", target))
+        for t in ("group_actions", "group_members", "group_manual"):   # Reste unbenannter Gruppen
+            c.execute(f"DELETE FROM {t} WHERE group_id=?", (target,))
         c.execute("""INSERT INTO group_actions(group_id,nr,action,option,field,property_bit)
             SELECT ?,nr,action,option,field,property_bit FROM group_actions WHERE group_id=?""",
                   (target, gid))
@@ -760,6 +780,9 @@ def _group_copy(h, qs, gid, target):
 @route("POST", r"/api/groups/(\d+)/swap/(\d+)")
 def _group_swap(h, qs, a, b):
     a, b = int(a), int(b)
+    for g in (a, b):
+        if not A(h).db.one("SELECT 1 FROM groups WHERE id=?", (g,)):
+            raise ApiError(404, "Gruppe unbekannt")
     tmp = 999
     with A(h).db.tx() as c:
         c.execute("PRAGMA defer_foreign_keys=ON")
@@ -842,7 +865,7 @@ def _ids(qs):
 @route("POST", r"/api/export/(csv|html)")
 def _export(h, qs, kind):
     d = h._json()
-    ids = [int(x) for x in d.get("ids") or []] or None
+    ids = None if d.get("ids") is None else [int(x) for x in d["ids"]]
     if kind == "csv":
         body = logic.export_csv(A(h).db, ids)
         h._send(200, body, "text/csv; charset=utf-8",
@@ -1165,6 +1188,9 @@ def main(argv=None):
         log = open(os.path.join(args.data, "buchlover.log"), "a", encoding="utf-8", buffering=1)
         sys.stdout = sys.stdout or log
         sys.stderr = sys.stderr or log
+    for stream in (sys.stdout, sys.stderr):        # „⏻“ o.ä. darf in alten Konsolen nicht abbrechen
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(errors="replace")
     local_host = "127.0.0.1" if args.host in ("0.0.0.0", "::", "") else args.host
     url = f"http://{local_host}:{args.port}/"
     if not args.import_only and _already_running(url):

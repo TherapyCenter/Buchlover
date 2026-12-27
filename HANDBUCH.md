@@ -184,14 +184,34 @@ Jede Zeile braucht mindestens ISBN, Autor oder Titel.
 
 ## Die Oberfläche
 
-Oben stehen das Suchfeld, **+ Neues Buch**, der Hell/Dunkel-Schalter **◐**,
-das Handbuch **?** und **⏻** zum Beenden. Darunter liegen die Ordner
-(Reiter): Alle Bücher, Ein Buch, Mitwirkende, Lesehistorie, Verleih,
-Wunschliste, Zitate & Schlagwörter, Gruppen, Statistik und Werkzeug.
+Oben stehen das Suchfeld, **+ Neues Buch**, die Sprache, die **Farbpalette**
+für die Darstellung, das Handbuch **?** und **⏻** zum Beenden. Links (im Design
+„Klassisch“ und in schmalen Fenstern oben) liegen die Ordner: Alle Bücher, Ein
+Buch, Mitwirkende, Lesehistorie, Verleih, Wunschliste, Zitate & Schlagwörter,
+Gruppen, Statistik und Werkzeug.
+
+## Design, Farbe und Symbole
+
+Über die **Farbpalette** oben rechts oder unter **Werkzeug → Darstellung**
+wählen Sie das Aussehen. Jede Auswahl gilt sofort:
+
+- **Design:** Modern (Standard, dunkle Navigation links), Hell, Klassisch (wie
+  bis Version 1.2 mit Registerkarten oben), Kompakt (mehr Zeilen auf kleinen
+  Bildschirmen), Weich (große Schaltflächen, gut auf Tablets) oder Hoher
+  Kontrast.
+- **Helligkeit:** hell, dunkel oder automatisch wie im Betriebssystem.
+- **Farbe:** Blau (Standard), Petrol, Grün, Oliv, Orange, Rot, Bordeaux,
+  Violett, Mokka oder Graphit – jeweils hell und dunkel. „Hoher Kontrast“
+  verwendet eigene, feste Farben.
+- **Symbole:** Linien (Standard), Fein, Kräftig, Zweifarbig, Farbige Kacheln,
+  Bunte Symbole oder Nur Text.
+
+**Zurücksetzen** stellt den Standard wieder her. Die Auswahl gilt nur für
+diesen Arbeitsplatz bzw. Browser; auch das Handbuch folgt ihr.
 
 ## Version und Updates
 
-Die installierte Version steht oben links neben „Buchlover“ (z.B. `v1.2.0`)
+Die installierte Version steht oben links neben „Buchlover“ (z.B. `v1.3.0`)
 und unter **Werkzeug → Programmversion & Updates**.
 
 Beim Start fragt Buchlover bei GitHub nach, ob es eine neuere Version gibt.
@@ -214,7 +234,7 @@ Updates** abschalten; **Nach Updates suchen** prüft dann auf Knopfdruck.
 
 Buchlover gibt es auf **Deutsch, Englisch, Spanisch, Französisch, Russisch
 und Chinesisch**. Die Sprache wählen Sie oben rechts im Auswahlfeld neben
-**◐**; Buchlover lädt die Oberfläche dann neu und merkt sich die Wahl. Beim
+der Farbpalette; Buchlover lädt die Oberfläche dann neu und merkt sich die Wahl. Beim
 ersten Start richtet sich die Sprache nach dem Browser bzw. System.
 
 Übersetzt werden Oberfläche, Meldungen und die mitgelieferten Standardwerte
@@ -471,6 +491,8 @@ Büchern pro Jahr. Den genauen Wert zeigt der Mauszeiger über einem Balken.
 
 ## Ordner „Werkzeug“
 
+- **Darstellung** – Design, Helligkeit, Farbe und Symbole, siehe
+  „Design, Farbe und Symbole“.
 - **Buchliebhaber-Datenbank importieren** und **Import aus
   Tabellenkalkulation** – siehe oben.
 - **Export & Datensicherung** – alle Bücher als CSV oder HTML-Liste, und

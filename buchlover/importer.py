@@ -28,11 +28,16 @@ class Source:
 
     def __init__(self, path: str):
         self.tmp = None
-        path = os.path.abspath(path)
-        if os.path.isfile(path) and path.lower().endswith(".zip"):
-            path = self._extract_zips(path)
-        self.work = self._find_work(path)
+        path = os.path.abspath(path) if (path or "").strip() else ""
+        try:
+            if os.path.isfile(path) and path.lower().endswith(".zip"):
+                path = self._extract_zips(path)
+            self.work = self._find_work(path)
+        except Exception:
+            self.cleanup()
+            raise
         if not self.work:
+            self.cleanup()
             raise FileNotFoundError(
                 "Keine Buchliebhaber-Datenbank gefunden (BLH_0.DB fehlt). Bitte den "
                 "Buchliebhaber-Ordner (z.B. C:\\Buchliebhaber), den WORK-Ordner oder "
@@ -96,6 +101,8 @@ class Source:
         return None
 
     def _find_work(self, path):
+        if not os.path.isdir(path):
+            return None
         if os.path.isfile(os.path.join(path, "BLH_0.DB")) or any(
                 f.lower() == "blh_0.db" for f in os.listdir(path)):
             return path
@@ -210,6 +217,7 @@ def import_buchliebhaber(db: Database, path: str, mode: str = "merge",
                           "person_images", "persons", "book_images", "books",
                           "signatures"):
                     c.execute(f"DELETE FROM {t}")
+                c.execute("UPDATE groups SET name=NULL")
             _Importer(c, src, mode, skip_duplicates, stats).run()
         return stats
     finally:
@@ -614,7 +622,7 @@ def _dupe_keys(isbn, ean, author, title):
 
 def isbn13(v):
     v = re.sub(r"[^0-9Xx]", "", v or "").upper()
-    if len(v) == 10:
+    if len(v) == 10 and v[:9].isdigit():
         core = "978" + v[:9]
         s = sum((1 if i % 2 == 0 else 3) * int(d) for i, d in enumerate(core))
         return core + str((10 - s % 10) % 10)
@@ -694,12 +702,13 @@ def read_csv(data: bytes):
             break
         except UnicodeDecodeError:
             continue
+    csv.field_size_limit(10 * 1024 * 1024)      # lange Inhaltsangaben
     sample = text[:4096]
     try:
         dialect = csv.Sniffer().sniff(sample, delimiters=";,\t")
     except csv.Error:
-        dialect = csv.excel
-        dialect.delimiter = ";"
+        class dialect(csv.excel):               # csv.excel selbst nicht verändern
+            delimiter = ";"
     return list(csv.DictReader(io.StringIO(text), dialect=dialect))
 
 

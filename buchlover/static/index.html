@@ -5,36 +5,40 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Buchlover</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect x='5' y='4' width='20' height='24' rx='2' fill='%23315c86'/><rect x='9' y='4' width='3' height='24' fill='%2390b4d8'/></svg>">
+<meta name="theme-color" content="#12243d">
+<script src="theme.js"></script>
+<link rel="stylesheet" href="themes.css">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
+<div id="app">
 <header class="top">
   <div class="brand"><span class="logo"></span>Buchlover <span id="appVer" class="ver" data-i18n-title="Programmversion"></span></div>
   <button id="btnUpdate" class="update hidden" data-i18n-title="Eine neue Version ist verfügbar"></button>
   <form id="globalSearch" class="gsearch" autocomplete="off">
     <input id="q" type="search" data-i18n-ph="Suchen … (Alt+S)" data-i18n-aria="Suche über alle Bücher" placeholder="Suchen … (Alt+S)">
-    <button type="submit" data-i18n="Suchen">Suchen</button>
+    <button type="submit" data-i18n="Suchen" data-icon="suche">Suchen</button>
     <button type="button" id="btnAll" data-i18n="Alle Datensätze" data-i18n-title="Suche, Filter und Gruppe aufheben">Alle Datensätze</button>
   </form>
   <div class="spacer"></div>
   <button id="btnNew" class="primary" data-i18n="+ Neues Buch" data-i18n-title="Neues Buch (Alt+N)">+ Neues Buch</button>
   <select id="langSel" class="langsel" data-i18n-title="Sprache" data-i18n-aria="Sprache"></select>
-  <button id="btnTheme" class="icon" data-i18n-title="Hell/Dunkel umschalten" data-i18n-aria="Farbschema">◐</button>
-  <a id="btnHelp" class="iconlink" href="/handbuch" target="_blank" data-i18n-title="Handbuch (F1)" data-i18n-aria="Handbuch">?</a>
-  <button id="btnQuit" class="icon" data-i18n-title="Buchlover beenden" data-i18n-aria="Beenden"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" style="vertical-align:-2px" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 3v9"/><path d="M6.3 6.8a8 8 0 1 0 11.4 0"/></svg></button>
+  <button id="btnTheme" class="icon" data-icon="palette" data-i18n-title="Darstellung: Design, Farbe, Symbole" data-i18n-aria="Darstellung"></button>
+  <a id="btnHelp" class="iconlink" href="/handbuch" target="_blank" data-i18n-title="Handbuch (F1)" data-i18n-aria="Handbuch" data-icon="hilfe"></a>
+  <button id="btnQuit" class="icon" data-icon="aus" data-i18n-title="Buchlover beenden" data-i18n-aria="Beenden"></button>
 </header>
 
 <nav class="tabs" id="tabs" role="tablist">
-  <button data-tab="all" class="active" data-i18n="Alle Bücher">Alle Bücher</button>
-  <button data-tab="book" data-i18n="Ein Buch">Ein Buch</button>
-  <button data-tab="persons" data-i18n="Mitwirkende">Mitwirkende</button>
-  <button data-tab="reading" data-i18n="Lesehistorie">Lesehistorie</button>
-  <button data-tab="loans" data-i18n="Verleih">Verleih</button>
-  <button data-tab="wish" data-i18n="Wunschliste">Wunschliste</button>
-  <button data-tab="quotes" data-i18n="Zitate &amp; Schlagwörter">Zitate &amp; Schlagwörter</button>
-  <button data-tab="groups" data-i18n="Gruppen">Gruppen</button>
-  <button data-tab="stats" data-i18n="Statistik">Statistik</button>
-  <button data-tab="tools" data-i18n="Werkzeug">Werkzeug</button>
+  <button data-tab="all" data-icon="buecher" class="active" data-i18n="Alle Bücher">Alle Bücher</button>
+  <button data-tab="book" data-icon="buch" data-i18n="Ein Buch">Ein Buch</button>
+  <button data-tab="persons" data-icon="personen" data-i18n="Mitwirkende">Mitwirkende</button>
+  <button data-tab="reading" data-icon="historie" data-i18n="Lesehistorie">Lesehistorie</button>
+  <button data-tab="loans" data-icon="verleih" data-i18n="Verleih">Verleih</button>
+  <button data-tab="wish" data-icon="wunsch" data-i18n="Wunschliste">Wunschliste</button>
+  <button data-tab="quotes" data-icon="zitat" data-i18n="Zitate &amp; Schlagwörter">Zitate &amp; Schlagwörter</button>
+  <button data-tab="groups" data-icon="gruppe" data-i18n="Gruppen">Gruppen</button>
+  <button data-tab="stats" data-icon="statistik" data-i18n="Statistik">Statistik</button>
+  <button data-tab="tools" data-icon="werkzeug" data-i18n="Werkzeug">Werkzeug</button>
 </nav>
 
 <main>
@@ -44,16 +48,16 @@
     <span id="viewInfo" class="info"></span>
     <div class="spacer"></div>
     <label class="inline"><input type="checkbox" id="onlyEbooks"> <span data-i18n="nur eBooks">nur eBooks</span></label>
-    <button id="propFilter" data-i18n="Filtern …" data-i18n-title="Nach Eigenschaften filtern">Filtern …</button>
+    <button id="propFilter" data-icon="filter" data-i18n="Filtern …" data-i18n-title="Nach Eigenschaften filtern">Filtern …</button>
     <label class="inline"><span data-i18n="Gruppe">Gruppe</span>
       <select id="groupFilter" style="max-width:240px"><option value="">–</option></select>
     </label>
     <select id="groupMode"><option value="show" data-i18n="nur Gruppe">nur Gruppe</option><option value="highlight" data-i18n="hervorheben">hervorheben</option></select>
     <div class="seg" role="group" data-i18n-aria="Ansicht">
-      <button id="viewTable" class="on" data-i18n-title="Tabelle">☰</button>
-      <button id="viewTiles" data-i18n-title="Kacheln">▦</button>
+      <button id="viewTable" class="on" data-icon="tabelle" data-i18n-title="Tabelle" data-i18n-aria="Tabelle"></button>
+      <button id="viewTiles" data-icon="kacheln" data-i18n-title="Kacheln" data-i18n-aria="Kacheln"></button>
     </div>
-    <button id="btnExportView" data-i18n="Export …" data-i18n-title="Aktuelle Ansicht exportieren">Export …</button>
+    <button id="btnExportView" data-icon="export" data-i18n="Export …" data-i18n-title="Aktuelle Ansicht exportieren">Export …</button>
   </div>
   <div id="bookTableWrap" class="tablewrap">
     <table id="bookTable" class="grid"><thead></thead><tbody></tbody></table>
@@ -66,16 +70,16 @@
   <div id="bookEmpty" class="empty" data-i18n="Kein Buch ausgewählt. Wählen Sie ein Buch in „Alle Bücher“ oder legen Sie ein neues an.">Kein Buch ausgewählt. Wählen Sie ein Buch in „Alle Bücher“ oder legen Sie ein neues an.</div>
   <div id="bookView" class="hidden">
     <div class="toolbar">
-      <button id="prevBook" data-i18n-title="Vorheriges Buch (Alt+←)">◀</button>
-      <button id="nextBook" data-i18n-title="Nächstes Buch (Alt+→)">▶</button>
+      <button id="prevBook" data-icon="links" data-i18n-title="Vorheriges Buch (Alt+←)" data-i18n-aria="Vorheriges Buch (Alt+←)"></button>
+      <button id="nextBook" data-icon="rechts" data-i18n-title="Nächstes Buch (Alt+→)" data-i18n-aria="Nächstes Buch (Alt+→)"></button>
       <h2 id="bookHeading"></h2>
       <div class="spacer"></div>
       <span id="saveState" class="info"></span>
-      <button id="btnRead" class="hidden" data-i18n="📖 Lesen" data-i18n-title="eBook lesen (Alt+L)">📖 Lesen</button>
-      <button id="btnSave" class="primary" data-i18n="Speichern" data-i18n-title="Speichern (Strg+S)">Speichern</button>
-      <button id="btnLookup" data-i18n="Daten abfragen" data-i18n-title="Buchdaten über ISBN/EAN oder Autor+Titel abfragen (DNB, Open Library)">Daten abfragen</button>
-      <button id="btnCopy" data-i18n="Kopieren" data-i18n-title="Buch kopieren">Kopieren</button>
-      <button id="btnDelete" class="danger" data-i18n="Löschen">Löschen</button>
+      <button id="btnRead" class="hidden" data-icon="lesen" data-i18n="Lesen" data-i18n-title="eBook lesen (Alt+L)">Lesen</button>
+      <button id="btnSave" class="primary" data-icon="speichern" data-i18n="Speichern" data-i18n-title="Speichern (Strg+S)">Speichern</button>
+      <button id="btnLookup" data-icon="abfragen" data-i18n="Daten abfragen" data-i18n-title="Buchdaten über ISBN/EAN oder Autor+Titel abfragen (DNB, Open Library)">Daten abfragen</button>
+      <button id="btnCopy" data-icon="kopieren" data-i18n="Kopieren" data-i18n-title="Buch kopieren">Kopieren</button>
+      <button id="btnDelete" class="danger" data-icon="loeschen" data-i18n="Löschen">Löschen</button>
     </div>
     <div class="subtabs" id="bookSubtabs">
       <button data-sub="data" class="active" data-label="Daten">Daten</button>
@@ -160,6 +164,7 @@
 <!-- ======================= Werkzeug ======================= -->
 <section id="tab-tools" class="tab"><div id="toolsView" class="tools"></div></section>
 </main>
+</div>
 
 <!-- ======================= eBook-Leser ======================= -->
 <div id="reader" class="reader hidden" role="dialog" aria-modal="true" data-i18n-aria="eBook-Leser">
@@ -169,8 +174,8 @@
     <select id="rToc" data-i18n-title="Inhaltsverzeichnis"></select>
     <div class="spacer"></div>
     <span id="rPos" class="info"></span>
-    <button id="rPrev" data-i18n-title="Zurück (←)">◀</button>
-    <button id="rNext" data-i18n-title="Weiter (→)">▶</button>
+    <button id="rPrev" data-icon="links" data-i18n-title="Zurück (←)" data-i18n-aria="Zurück (←)"></button>
+    <button id="rNext" data-icon="rechts" data-i18n-title="Weiter (→)" data-i18n-aria="Weiter (→)"></button>
     <button id="rSmaller" data-i18n-title="Schrift kleiner">A−</button>
     <button id="rBigger" data-i18n-title="Schrift größer">A+</button>
     <button id="rTheme" data-i18n-title="Lesemodus: Hell / Sepia / Dunkel">◐</button>
@@ -186,6 +191,7 @@
   <div class="dlgbtns" id="dlgBtns"></div></form></dialog>
 <div id="toast" role="status" aria-live="polite"></div>
 <script src="i18n.js"></script>
+<script src="icons.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

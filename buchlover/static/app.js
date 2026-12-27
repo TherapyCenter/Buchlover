@@ -35,7 +35,13 @@ async function api(method, url, body, raw) {
     if (raw) { opt.body = body; }
     else { opt.body = JSON.stringify(body); opt.headers["Content-Type"] = "application/json"; }
   }
-  const r = await fetch(url, opt);
+  if (S.closing) opt.keepalive = true;
+  let r;
+  try { r = await fetch(url, opt); } catch (e) {
+    const msg = t("Keine Verbindung zu Buchlover – läuft das Programm noch?");
+    if (!S.closing) toast(msg, true);
+    throw new Error(msg);
+  }
   const ct = r.headers.get("Content-Type") || "";
   if (!r.ok) {
     let msg = r.statusText;
@@ -61,7 +67,7 @@ function toast(msg, err) {
   clearTimeout(toastTimer); toastTimer = setTimeout(() => (tt.className = ""), err ? 5000 : 2200);
 }
 
-/** Dialog: buttons = [{label, value, primary}] -> Promise(value|null) */
+/** Dialog: buttons = [{label, value, primary}] -> Promise(value|null); mit action bleibt der Dialog offen */
 function dialog(title, body, buttons, opts = {}) {
   buttons = buttons || [{ label: t("OK"), value: "ok", primary: true }, { label: t("Abbrechen"), value: null }];
   const d = $("#dlg");
@@ -74,8 +80,10 @@ function dialog(title, body, buttons, opts = {}) {
     let result = null;
     for (const btn of buttons) {
       bb.append(h("button", { type: "button", cls: btn.primary ? "primary" : (btn.danger ? "danger" : ""),
-        onclick: () => { result = btn.value; d.close(); } }, btn.label));
+        onclick: () => { if (btn.action) { btn.action(); return; } result = btn.value; d.close(); } }, btn.label));
     }
+    // Eingabetaste in einem Feld = Hauptschaltfläche (sonst schließt der Browser den Dialog wie „Abbrechen“)
+    $("#dlgForm").onsubmit = (e) => { e.preventDefault(); $("#dlgBtns button.primary")?.click(); };
     d.onclose = () => resolve(result);
     d.showModal();
     const first = b.querySelector("input,select,textarea");
@@ -119,14 +127,28 @@ async function loadMeta() {
   gf.value = gv;
 }
 
-function initTheme() {
-  const th = localGet("theme", "");
-  if (th) document.documentElement.dataset.theme = th;
-  $("#btnTheme").onclick = () => {
-    const dark = getComputedStyle(document.documentElement).colorScheme.includes("dark");
-    const nt = dark ? "light" : "dark";
-    document.documentElement.dataset.theme = nt; localSet("theme", nt);
-  };
+// ------------------------------------------------------------ Darstellung
+/** Auswahl von Design, Helligkeit, Farbe und Symbolen; jede Änderung gilt sofort (theme.js). */
+let lookNr = 0;
+function lookPicker() {
+  const nr = ++lookNr;   // kann zweimal offen sein (Werkzeug und Dialog)
+  const opts = (key, preview) => h("div", { cls: "opts " + key, role: "radiogroup" }, Theme.CHOICES[key].map(([val, name, extra]) =>
+    h("label", {}, h("input", { type: "radio", name: `look-${key}-${nr}`, value: val, checked: Theme.get(key) === val, onchange: () => Theme.set(key, val) }),
+      preview && preview(val, extra), h(key === "design" || key === "symbole" ? "strong" : "span", {}, t(name)), key === "design" && h("small", {}, t(extra)))));
+  const mini = (d) => h("span", { cls: "mini", "data-mini": d, "aria-hidden": "true" }, h("i", { cls: "m-top" }), h("i", { cls: "m-nav" }, h("i"), h("i"), h("i"), h("i")), h("i", { cls: "m-main" }, h("i"), h("i"), h("i"), h("i"), h("i")));
+  return h("div", { cls: "look" },
+    h("h4", {}, t("Design")), opts("design", mini),
+    h("h4", {}, t("Helligkeit")), opts("theme"),
+    h("h4", {}, t("Farbe")), opts("farbe", (v, col) => h("span", { cls: "dot", style: "background:" + col })),
+    h("h4", {}, t("Symbole")), opts("symbole", (v) => h("span", { cls: "sample", "data-symbole": v }, v === "ohne" ? "Aa" : ["buecher", "lesen", "personen", "wunsch", "statistik"].map((n) => icon(n)))),
+    h("p", { cls: "hint", style: "margin-top:12px" }, t("Die Auswahl gilt sofort und nur für diesen Arbeitsplatz bzw. Browser.")));
+}
+async function lookDialog() {
+  const box = h("div", {}, lookPicker());
+  await dialog(t("Darstellung"), box, [
+    { label: t("Zurücksetzen"), action: () => { Theme.reset(); box.replaceChildren(lookPicker()); } },
+    { label: t("Schließen"), value: null, primary: true }], { cls: "wide" });
+  if ($("#tab-tools").classList.contains("active")) $("#toolsView .look")?.replaceWith(lookPicker());
 }
 
 function initLang() {
@@ -142,6 +164,7 @@ function initLang() {
   };
   $("#btnHelp").href = "/handbuch?lang=" + LANG;
   applyI18n();
+  applyIcons();
   $("#appVer").textContent = "v" + S.meta.version;
 }
 
@@ -201,12 +224,12 @@ function showTab(name) {
 }
 
 async function init() {
-  initTheme();
+  $("#btnTheme").onclick = lookDialog;
   await loadMeta();
   setLang(localGet("lang", "") || S.meta.settings.ui_language || navigator.language);
   initLang();
   $$("#tabs button").forEach((b) => (b.onclick = async () => { await autoSave(); showTab(b.dataset.tab); }));
-  $("#globalSearch").onsubmit = (e) => { e.preventDefault(); S.q = $("#q").value.trim(); S.fields = null; S.sort = S.q ? "fundstelle" : S.sort; S.dir = "asc"; showTab("all"); loadBooks(); };
+  $("#globalSearch").onsubmit = (e) => { e.preventDefault(); S.q = $("#q").value.trim(); S.fields = null; if (S.q) { S.sort = "fundstelle"; S.dir = "asc"; } else if (S.sort === "fundstelle") { S.sort = "id"; S.dir = "desc"; } showTab("all"); loadBooks(); };
   $("#btnAll").onclick = () => { S.q = ""; S.fields = null; $("#q").value = ""; S.props = 0; S.group = ""; $("#groupFilter").value = ""; S.onlyEbooks = false; $("#onlyEbooks").checked = false; updateFilterBtn(); S.sort = "id"; S.dir = "desc"; loadBooks(); showTab("all"); };
   $("#btnNew").onclick = newBook;
   $("#btnQuit").onclick = async () => {
@@ -238,10 +261,13 @@ async function init() {
   });
   // Fenster wird geschlossen: ungespeicherte Änderungen noch sichern
   window.addEventListener("pagehide", () => {
+    S.closing = true;
+    flushForms().catch(() => {});
     if (!S.dirty || !S.book || !$("#bookForm [name]")) return;
     const d = collectForm();
     navigator.sendBeacon(`/api/books/${S.book.id}/beacon`, new Blob([JSON.stringify(d)], { type: "application/json" }));
   });
+  window.addEventListener("pageshow", () => { S.closing = false; });
   setView(S.view, true);
   await loadBooks();
   const hp = new URLSearchParams(location.hash.slice(1));
@@ -252,13 +278,14 @@ async function init() {
 
 function globalKeys(e) {
   if (!$("#reader").classList.contains("hidden")) { readerKeys(e); return; }
+  if ($("#dlg").open) return;
   if (e.key === "F1") { e.preventDefault(); window.open("/handbuch?lang=" + LANG, "_blank"); return; }
   if (e.altKey && e.key.toLowerCase() === "s") { e.preventDefault(); $("#q").focus(); $("#q").select(); }
   else if (e.altKey && e.key.toLowerCase() === "n") { e.preventDefault(); newBook(); }
   else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s" && S.book) { e.preventDefault(); saveBook(); }
   else if (e.altKey && e.key === "ArrowLeft" && S.book) { e.preventDefault(); stepBook(-1); }
   else if (e.altKey && e.key === "ArrowRight" && S.book) { e.preventDefault(); stepBook(1); }
-  else if (e.altKey && e.key.toLowerCase() === "r" && S.book) { e.preventDefault(); showTab("book"); subTab("reviews"); addSub("reviews"); }
+  else if (e.altKey && e.key.toLowerCase() === "r" && S.book) { e.preventDefault(); autoSave().then(() => { showTab("book"); subTab("reviews"); return addSub("reviews"); }); }
   else if (e.altKey && e.key.toLowerCase() === "l") {
     const id = $("#tab-book").classList.contains("active") ? S.book?.id : S.books[S.sel]?.id;
     if (id) { e.preventDefault(); openReader(id); }
@@ -268,7 +295,7 @@ function globalKeys(e) {
 // ------------------------------------------------------------ Alle Bücher
 const COLS = () => [
   { k: "props", l: "E", title: t("Eigenschaften – Klick zum Zuordnen") },
-  { k: "ebook_path", l: "📖", title: t("eBook – Klick zum Lesen"), cls: "c-ebook" },
+  { k: "ebook_path", l: "eBook", ico: "lesen", title: t("eBook – Klick zum Lesen"), cls: "c-ebook" },
   { k: "id", l: t("Nr") }, { k: "author", l: t("Autor") }, { k: "title", l: t("Titel") },
   { k: "bx", l: "BX", title: t("Buchindex") }, { k: "class", l: t("Klassifikation") },
   { k: "location", l: label("location", "Standort") }, { k: "pub_date", l: t("Datum") },
@@ -282,7 +309,9 @@ async function loadBooks() {
   if (S.fields) p.set("fields", S.fields.join("|"));
   if (S.props) { p.set("props", S.props); p.set("pmode", S.pmode); }
   if (S.group !== "") { p.set("group", S.group); p.set("gmode", S.gmode); }
+  const seq = S.loadSeq = (S.loadSeq || 0) + 1;
   const r = await api("GET", "/api/books?" + p);
+  if (seq !== S.loadSeq) return;   // inzwischen läuft eine neuere Abfrage
   S.books = S.onlyEbooks ? r.books.filter((b) => b.ebook_path) : r.books;
   S.total = r.total;
   const idx = S.books.findIndex((b) => b.id === S.bookId);
@@ -318,7 +347,7 @@ function renderBooks() {
   const hl = S.group !== "" && S.gmode === "highlight";
   const thead = $("#bookTable thead");
   thead.innerHTML = "<tr>" + (hl ? `<th title="${esc(t("Gruppenmitglied (Klick schaltet um)"))}">G</th>` : "") + cols.map((c) =>
-    `<th data-k="${c.k}" class="${S.sort === c.k ? "sorted" : ""} ${c.cls || ""}" title="${esc(c.title || t("Sortieren"))}">${esc(c.l)}${S.sort === c.k ? (S.dir === "asc" ? " ▲" : " ▼") : ""}</th>`).join("") + "</tr>";
+    `<th data-k="${c.k}" class="${S.sort === c.k ? "sorted" : ""} ${c.cls || ""}" title="${esc(c.title || t("Sortieren"))}">${c.ico ? iconHtml(c.ico, true) : esc(c.l)}${S.sort === c.k ? (S.dir === "asc" ? " ▲" : " ▼") : ""}</th>`).join("") + "</tr>";
   thead.onclick = (e) => {
     const th = e.target.closest("th[data-k]"); if (!th) return;
     const k = th.dataset.k;
@@ -331,7 +360,7 @@ function renderBooks() {
     const cls = [i === S.sel ? "sel" : "", b.loaned ? "loaned" : "", b.wish ? "wish" : "", hl ? (b.member ? "member" : "nonmember") : ""].join(" ");
     const cells = cols.map((c) => {
       if (c.k === "props") return `<td class="c-props"><span class="pbox ${b.properties ? "on" : ""}" data-props="${b.id}" title="${esc(propList(b.properties))}"></span></td>`;
-      if (c.k === "ebook_path") return `<td class="c-ebook">${b.ebook_path ? `<span class="ebk" data-read="${b.id}" title="${esc(t("Lesen") + ": " + b.ebook_path)}">📖</span>` : ""}</td>`;
+      if (c.k === "ebook_path") return `<td class="c-ebook">${b.ebook_path ? `<span class="ebk" data-read="${b.id}" title="${esc(t("Lesen") + ": " + b.ebook_path)}">${iconHtml("lesen", true)}</span>` : ""}</td>`;
       const v = c.k === "fundstelle" ? fundText(b[c.k]) : b[c.k];
       return `<td class="c-${c.k === "fundstelle" ? "fund" : c.k}" title="${esc(v)}">${esc(v)}</td>`;
     }).join("");
@@ -371,7 +400,7 @@ function selectRow(i) {
 function renderTiles() {
   const wrap = $("#bookTiles");
   wrap.innerHTML = S.books.map((b, i) => `<div class="tile ${i === S.sel ? "sel" : ""}" data-i="${i}" tabindex="0">
-    ${b.ebook_path ? `<span class="ebadge" data-read="${b.id}" title="${esc(t("eBook lesen"))}">📖</span>` : ""}
+    ${b.ebook_path ? `<span class="ebadge" data-read="${b.id}" title="${esc(t("eBook lesen"))}">${iconHtml("lesen", true)}</span>` : ""}
     <div class="ph">${b.cover ? `<img loading="lazy" alt="" src="/api/books/${b.id}/image/cover">` : esc(b.title || "")}</div>
     <div class="t">${esc(b.title || t("(ohne Titel)"))}</div><div class="a">${esc(b.author || "")}</div></div>`).join("")
     || `<div class="empty">${esc(t("Keine Bücher."))}</div>`;
@@ -404,7 +433,7 @@ async function propertyDialog(bookId) {
 function updateFilterBtn() {
   const n = S.meta.properties.filter((p) => S.props & (1 << p.bit)).length;
   const b = $("#propFilter");
-  b.textContent = n ? t("Gefiltert ({n})", { n }) : t("Filtern …");
+  b.replaceChildren(icon("filter"), n ? t("Gefiltert ({n})", { n }) : t("Filtern …"));
   b.classList.toggle("primary", !!n);
 }
 async function filterDialog() {
@@ -544,6 +573,7 @@ async function deleteBook() {
   if (!S.book) return;
   if (isYes(S.meta.settings.confirm_delete) && !(await confirmDlg(t("Buch löschen"), t("„{title}“ mit allen Rezensionen, Verleihvorgängen und Bildern löschen?", { title: S.book.title || t("(ohne Titel)") })))) return;
   await api("DELETE", "/api/books/" + S.book.id);
+  subForms().forEach((f) => { f._dirty = false; });
   const i = S.books.findIndex((b) => b.id === S.book.id);
   if (i >= 0) S.books.splice(i, 1);
   S.book = null; S.dirty = false;
@@ -618,7 +648,20 @@ async function personsAll() {
   return S.personsCache;
 }
 function markDirty() { S.dirty = true; setSaveState(); }
-function setSaveState() { $("#saveState").textContent = S.dirty ? t("ungespeichert") : t("gespeichert"); }
+const subForms = () => $$("#tab-book form").filter((f) => f._dirty);
+/** Formular eines Unterordners (Rezension, Verleih, Verkauf …): Änderungen merken, damit autoSave sie sichert. */
+function trackForm(form, save) {
+  form._dirty = false; form._save = save;
+  form.oninput = () => { form._dirty = true; setSaveState(); };
+}
+async function flushForms() {
+  for (const f of subForms()) {
+    f._dirty = false;
+    try { await f._save(); } catch (e) { f._dirty = true; throw e; }
+  }
+  setSaveState();
+}
+function setSaveState() { $("#saveState").textContent = S.dirty || subForms().length ? t("ungespeichert") : t("gespeichert"); }
 
 function collectForm() {
   const d = {};
@@ -629,6 +672,7 @@ function collectForm() {
 }
 async function saveBook() {
   if (!S.book) return;
+  await flushForms();   // renderBook baut die Unterordner neu auf
   const d = collectForm();
   if (isYes(S.meta.settings.bx_from_author) && !d.bx && d.author && d.title) d.bx = bxFrom(d.author, d.title);
   if (!d.ax && d.author) d.ax = sortName(d.author.split(/[,;]| und | and /)[0]);
@@ -639,7 +683,7 @@ async function saveBook() {
   renderBook();
   toast(t("Gespeichert"));
 }
-async function autoSave() { if (S.dirty && S.book && $("#bookForm [name]")) await saveBook(); }
+async function autoSave() { await flushForms(); if (S.dirty && S.book && $("#bookForm [name]")) await saveBook(); }
 
 function sortName(display) {
   display = (display || "").trim();
@@ -647,7 +691,7 @@ function sortName(display) {
   const p = display.split(/\s+/);
   return p.length < 2 ? display : `${p[p.length - 1]}, ${p.slice(0, -1).join(" ")}`;
 }
-function bxFrom(author, title) { return `${sortName(author.split(/[,;]| und | and /)[0]).split(",")[0]}, ${title}`.slice(0, 120); }
+function bxFrom(author, title) { return [sortName(author.split(/[,;]| und | and /)[0]).split(",")[0], title].filter(Boolean).join(", ").slice(0, 120); }
 function makeBX() { const f = $("#bookForm"); f.bx.value = bxFrom(f.author.value, f.title.value); markDirty(); }
 function makeAX() { const f = $("#bookForm"); f.ax.value = sortName(f.author.value.split(/[,;]| und | and /)[0]); markDirty(); }
 
@@ -663,7 +707,7 @@ function personsWidget() {
     wrap.append(h("div", { cls: "person-row" },
       h("a", { onclick: () => { showTab("persons"); selectPerson(p.id); } }, p.display_name || p.sort_name),
       h("span", { cls: "role" }, t(p.role || "")),
-      h("button", { type: "button", title: t("Verknüpfung entfernen"), onclick: async () => { S.book = await api("DELETE", `/api/books/${b.id}/persons/${p.id}?role=${encodeURIComponent(p.role || "")}`); renderBook(); } }, "×")));
+      h("button", { type: "button", title: t("Verknüpfung entfernen"), onclick: async () => { await autoSave(); S.book = await api("DELETE", `/api/books/${b.id}/persons/${p.id}?role=${encodeURIComponent(p.role || "")}`); renderBook(); } }, "×")));
   }
   const name = h("input", { placeholder: t("Name (Vorname Nachname oder Nachname, Vorname)"), list: "dl_persons" });
   const dl = h("datalist", { id: "dl_persons" });
@@ -719,10 +763,10 @@ function ebookWidget() {
   return h("div", { cls: "f full ebookbox" },
     h("label", { for: "f_ebook_path" }, t("eBook-Datei (Pfad)")),
     h("div", { cls: "fx" }, inp,
-      btn("📂 " + t("Durchsuchen …"), t("eBook-Datei auswählen"), pickEbookFile),
-      btn("🔍 " + t("eBook finden"), t("Passende eBook-Datei in den eBook-Ordnern suchen (Titel, Autor, ISBN)"), findEbookDialog)),
+      btn([icon("ordner"), t("Durchsuchen …")], t("eBook-Datei auswählen"), pickEbookFile),
+      btn([icon("suche"), t("eBook finden")], t("Passende eBook-Datei in den eBook-Ordnern suchen (Titel, Autor, ISBN)"), findEbookDialog)),
     h("div", { cls: "ebtns" },
-      btn("📖 " + t("Lesen"), t("eBook lesen (Alt+L)"), () => openReaderFromForm(), "primary"),
+      btn([icon("lesen"), t("Lesen")], t("eBook lesen (Alt+L)"), () => openReaderFromForm(), "primary"),
       btn(t("Extern öffnen"), t("Mit dem Standardprogramm des Systems öffnen"), () => openExternal(S.book.id)),
       btn(t("Herunterladen"), t("eBook-Datei herunterladen"), async () => { await autoSave(); location.href = `/api/books/${S.book.id}/ebook/file?download=1`; }),
       btn(t("Daten aus eBook übernehmen"), t("Titel, Autor, ISBN, Verlag, Beschreibung und Cover aus den eBook-Metadaten (EPUB)"), ebookMetaDialog),
@@ -774,15 +818,15 @@ async function fileDialog({ start = "", dirMode = false, title } = {}) {
     try { r = await api("GET", "/api/fs?" + new URLSearchParams({ path: p || "", all: showAll ? "1" : "0" })); } catch (e) { return; }
     cur = r; selected = null; pathInp.value = r.path;
     roots.innerHTML = "";
-    for (const x of r.roots) roots.append(h("button", { type: "button", onclick: () => go(x.path) }, x.name === "Home" ? "🏠 " + t("Persönlicher Ordner") : x.name));
+    for (const x of r.roots) roots.append(h("button", { type: "button", onclick: () => go(x.path) }, x.name === "Home" ? [icon("start"), t("Persönlicher Ordner")] : x.name));
     list.innerHTML = "";
     if (r.parent !== null && r.path) list.append(h("li", { onclick: () => go(r.parent || ""), cls: "dim" }, "⬆ ..", h("span", { cls: "sz" }, t("übergeordneter Ordner"))));
-    for (const d of r.dirs) list.append(h("li", { ondblclick: () => go(join(r.path, d)), onclick: (e) => { mark(e.currentTarget); selected = { dir: join(r.path, d) }; } }, "📁 " + d));
+    for (const d of r.dirs) list.append(h("li", { ondblclick: () => go(join(r.path, d)), onclick: (e) => { mark(e.currentTarget); selected = { dir: join(r.path, d) }; } }, icon("ordner", true), d));
     if (!dirMode) for (const f of r.files) {
       list.append(h("li", { cls: f.readable ? "" : "dim", title: f.readable ? t("im eingebauten Leser lesbar") : t("wird mit dem Standardprogramm geöffnet"),
         onclick: (e) => { mark(e.currentTarget); selected = { file: join(r.path, f.name) }; },
         ondblclick: () => { selected = { file: join(r.path, f.name) }; $("#dlgBtns button.primary").click(); } },
-      (f.readable ? "📘 " : "📄 ") + f.name, h("span", { cls: "sz" }, fmtSize(f.size))));
+      icon(f.readable ? "lesen" : "datei", true), f.name, h("span", { cls: "sz" }, fmtSize(f.size))));
     }
     if (!r.path) list.append(h("li", { cls: "dim" }, t("Bitte einen Ort oben auswählen.")));
     info.textContent = r.path ? t("{d} Ordner, {f} Dateien", { d: r.dirs.length, f: dirMode ? "–" : r.files.length }) : "";
@@ -921,7 +965,8 @@ async function lookupDialog() {
   let results = [], chosen = 0;
   const run = async () => {
     res.innerHTML = `<p class="hint">${esc(t("Suche läuft …"))}</p>`;
-    const r = await api("GET", "/api/lookup?q=" + encodeURIComponent(inp.value));
+    let r;
+    try { r = await api("GET", "/api/lookup?q=" + encodeURIComponent(inp.value)); } catch (e) { results = []; res.innerHTML = `<p class="hint">${esc(e.message)}</p>`; return; }
     results = r.results; chosen = 0;
     res.innerHTML = "";
     if (!results.length) res.append(h("p", { cls: "hint" }, t("Nichts gefunden.") + (r.errors.length ? " (" + r.errors.join("; ") + ")" : "")));
@@ -995,9 +1040,14 @@ function renderSubLists() {
     sf.append(h("div", { cls: "f" + (ty === "area" ? " full" : "") }, h("label", {}, t(l)), inp));
   }
   sf.append(h("div", { cls: "f full" }, h("div", { cls: "cardbtns" }, h("button", { type: "button", cls: "primary", onclick: async () => {
-    const d = Object.fromEntries($$("[name]", sf).map((e) => [e.name, e.value]));
-    S.book = await api("PUT", "/api/books/" + S.book.id, { sale: d }); toast(t("Gespeichert")); renderBook(); subTab("loan");
+    sf._dirty = true; await autoSave(); toast(t("Gespeichert")); renderBook();
   } }, t("Verkauf/Erwerb speichern")))));
+  const bookId = S.book.id;
+  trackForm(sf, async () => {
+    const d = Object.fromEntries($$("[name]", sf).map((e) => [e.name, e.value]));
+    const nb = await api("PUT", "/api/books/" + bookId, { sale: d });
+    if (S.book?.id === bookId) S.book.sale = nb.sale;
+  });
   // Wunschliste
   const w = S.book.wishlist;
   const wf = $("#wishForm"); wf.innerHTML = "";
@@ -1007,38 +1057,48 @@ function renderSubLists() {
   wf.append(h("div", { cls: "f" }, h("label", {}, on, " " + t("Auf der Wunschliste"))), h("div", { cls: "f" }, h("label", {}, t("Rang")), rank),
     h("div", { cls: "f full" }, h("label", {}, t("Grund / Notiz")), reason),
     h("div", { cls: "f full" }, h("div", { cls: "cardbtns" }, h("button", { type: "button", cls: "primary", onclick: async () => {
-      S.book = await api("PUT", "/api/books/" + S.book.id, { wishlist: on.checked ? { rank: rank.value, reason: reason.value } : null });
-      const lb = S.books.find((x) => x.id === S.book.id); if (lb) lb.wish = on.checked;
-      toast(t("Gespeichert")); renderBook(); subTab("loan");
+      wf._dirty = true; await autoSave(); toast(t("Gespeichert")); renderBook();
     } }, t("Wunschliste speichern")))));
+  trackForm(wf, async () => {
+    const nb = await api("PUT", "/api/books/" + bookId, { wishlist: on.checked ? { rank: rank.value, reason: reason.value } : null });
+    if (S.book?.id === bookId) S.book.wishlist = nb.wishlist;
+    const lb = S.books.find((x) => x.id === bookId); if (lb) lb.wish = !!nb.wishlist;
+  });
 }
 function subCard(tb, def, r) {
   const form = h("form", { cls: "form" });
   for (const [k, l, ty, cls] of def.fields) {
-    const inp = ty === "area" ? h("textarea", { name: k, rows: 5 }) : h("input", { name: k, type: ty });
+    const inp = ty === "area" ? h("textarea", { name: k, rows: 5 }) : h("input", { name: k, type: ty, ...(k === "rating" ? { min: 1, max: 5 } : {}) });
     inp.value = r[k] ?? "";
     form.append(h("div", { cls: "f " + (cls || "") }, h("label", {}, l), inp));
   }
   const extra = [];
-  if (tb === "loans" && !r.return_date) extra.push(h("button", { type: "button", onclick: async () => { form.return_date.value = today(); save(); } }, t("Heute zurückgegeben")));
+  if (tb === "loans" && !r.return_date) extra.push(h("button", { type: "button", onclick: async () => { form.return_date.value = today(); saveNow(); } }, t("Heute zurückgegeben")));
   if (tb === "attachments" && /^https?:/.test(r.name || "")) extra.push(h("a", { href: r.name, target: "_blank", rel: "noopener noreferrer", cls: "links" }, t("öffnen ↗")));
   if (tb === "attachments" && r.path && /\.(epub|pdf|txt|mobi|azw3?|fb2|djvu|cbz|html?)$/i.test(r.path) && r.path !== S.book.ebook_path)
-    extra.push(h("button", { type: "button", title: t("Diesen Dateipfad als eBook des Buches übernehmen"), onclick: async () => { await setEbookPath(r.path); subTab("data"); toast(t("eBook verknüpft")); } }, "📖 " + t("als eBook übernehmen")));
+    extra.push(h("button", { type: "button", title: t("Diesen Dateipfad als eBook des Buches übernehmen"), onclick: async () => { await setEbookPath(r.path); subTab("data"); toast(t("eBook verknüpft")); } }, icon("lesen"), t("als eBook übernehmen")));
   const save = async () => {
+    if (form.rating?.value) form.rating.value = Math.min(5, Math.max(1, Math.round(+form.rating.value) || 1));
     const d = Object.fromEntries($$("[name]", form).map((e) => [e.name, e.value]));
     await api("PUT", `/api/sub/${tb}/${r.id}`, d);
-    Object.assign(r, d); toast(t("Gespeichert"));
+    Object.assign(r, d);
     if (tb === "loans") { const lb = S.books.find((x) => x.id === S.book.id); if (lb) lb.loaned = S.book.loans.some((l) => !l.return_date); }
   };
+  const saveNow = async () => { form._dirty = false; await save(); setSaveState(); toast(t("Gespeichert")); };
+  trackForm(form, save);
+  form.onsubmit = (e) => { e.preventDefault(); saveNow(); };
   return h("div", { cls: "card" }, form, h("div", { cls: "cardbtns" }, ...extra,
     h("button", { type: "button", cls: "danger", onclick: async () => {
       if (!(await confirmDlg(t("Eintrag löschen"), t("Diesen Eintrag löschen?")))) return;
+      form._dirty = false; await autoSave();
       await api("DELETE", `/api/sub/${tb}/${r.id}`); S.book = await api("GET", "/api/books/" + S.book.id); renderBook(); subTab(subOf(tb));
     } }, t("Löschen")),
-    h("button", { type: "button", cls: "primary", onclick: save }, t("Speichern"))));
+    h("button", { type: "button", cls: "primary", onclick: saveNow }, t("Speichern"))));
 }
 const subOf = (tb) => ({ reviews: "reviews", loans: "loan", attachments: "web", quotes: "quotes" }[tb]);
 async function addSub(tb) {
+  if (!S.book) return;
+  await autoSave();
   const d = { book_id: S.book.id };
   if (tb === "reviews") d.date = today();
   if (tb === "loans") { d.loan_date = today(); const n = await prompt2(t("Buch verleihen"), t("An wen wird das Buch verliehen?")); if (n === null) return; d.borrower = n; d.remind = t("Ja"); }
@@ -1083,6 +1143,7 @@ async function openReader(id) {
   $("#rToc").classList.toggle("hidden", !paged);
   for (const id2 of ["#rSmaller", "#rBigger", "#rTheme"]) $(id2).classList.toggle("hidden", info.kind === "pdf" || !info.kind);
   $("#rPos").textContent = "";
+  if (!location.hash.startsWith("#read=")) R.back = location.hash;
   history.replaceState(null, "", `#read=${id}`);
   let pos = {};
   try { pos = JSON.parse(info.position || "{}") || {}; } catch (e) { pos = {}; }
@@ -1212,7 +1273,7 @@ function closeReader() {
   $("#reader").classList.add("hidden");
   const fr = $("#rFrame"); fr.removeAttribute("src"); fr.setAttribute("sandbox", "allow-same-origin allow-downloads");
   R.info = null;
-  history.replaceState(null, "", S.book ? `#book=${S.book.id}` : "#tab=all");
+  history.replaceState(null, "", R.back || (S.book ? `#book=${S.book.id}` : "#tab=all"));
 }
 
 // ------------------------------------------------------------ Mitwirkende
@@ -1226,10 +1287,10 @@ async function loadPersons() {
   $("#personNew").title = t("Neuer Mitwirkender");
   $("#personNew").onclick = async () => { const n = await prompt2(t("Neuer Mitwirkender"), t("Name (z.B. „Nachname, Vorname“):")); if (n) { const p = await api("POST", "/api/persons", { display_name: n }); S.personsCache = null; await loadPersons(); selectPerson(p.id); } };
   if (!S.personSel && rows.length) S.personSel = rows[0].id;
-  if (S.personSel) selectPerson(S.personSel, true);
+  if (S.personSel) selectPerson(S.personSel);
 }
 function debounce(fn, ms) { let tm; return (...a) => { clearTimeout(tm); tm = setTimeout(() => fn(...a), ms); }; }
-async function selectPerson(id, keepList) {
+async function selectPerson(id) {
   S.personSel = id;
   $$("#personList li").forEach((li) => li.classList.toggle("sel", +li.dataset.id === id));
   let p;
@@ -1257,7 +1318,7 @@ async function selectPerson(id, keepList) {
     } }, t("Löschen")),
     h("button", { type: "button", cls: "primary", onclick: async () => {
       await api("PUT", "/api/persons/" + id, { sort_name: sn.value, display_name: dn.value, biography: bio.value, aliases: al.value.split("\n") });
-      S.personsCache = null; toast(t("Gespeichert")); if (!keepList) loadPersons();
+      S.personsCache = null; toast(t("Gespeichert")); loadPersons();
     } }, t("Speichern"))));
   box.append(h("h3", {}, t("Bücher ({n})", { n: p.books.length })));
   const tbl = h("table", { cls: "grid" }, h("thead", {}, h("tr", {}, h("th", {}, t("Titel")), h("th", {}, t("Rolle")), h("th", {}, t("Datum")))));
@@ -1288,7 +1349,7 @@ function bookTable(rows, cols, opts = {}) {
   tbl.append(tb);
   return h("div", { cls: "tablewrap" }, tbl);
 }
-const stars = (n) => n ? "★".repeat(n) + "☆".repeat(5 - n) : "";
+const stars = (n) => { n = Math.min(5, Math.max(0, Math.round(n) || 0)); return n ? "★".repeat(n) + "☆".repeat(5 - n) : ""; };
 async function loadReading() {
   const rows = await api("GET", "/api/lists/reviews");
   const v = $("#readingView"); v.innerHTML = "";
@@ -1428,6 +1489,9 @@ async function loadTools() {
   const st = S.meta.settings;
   const kv = (o) => Object.entries(o).map(([k, n]) => `${t(k)}: ${typeof n === "number" ? nf(n) : n}`).join("\n");
 
+  // Darstellung
+  v.append(h("div", { cls: "panel full" }, h("h3", {}, t("Darstellung")), lookPicker()));
+
   // Import Buchliebhaber
   const path = h("input", { type: "text", value: localGet("importPath", "C:\\Buchliebhaber") });
   const mode = h("select", {}, h("option", { value: "merge" }, t("zusammenführen (vorhandene Bücher behalten)")), h("option", { value: "replace" }, t("ersetzen (Datenbank leeren, Nummern übernehmen)")));
@@ -1435,18 +1499,26 @@ async function loadTools() {
   const out = h("div", { cls: "result hidden" });
   const show = (o) => { out.classList.remove("hidden"); out.textContent = typeof o === "string" ? o : kv(o); };
   const zip = h("input", { type: "file", accept: ".zip", hidden: true });
-  zip.onchange = async () => { const f = zip.files[0]; if (!f) return; show(t("Import läuft …")); const r = await api("POST", `/api/import/upload/zip?mode=${mode.value}&skip=${skip.checked ? 1 : 0}`, f, true); show(r); afterImport(); zip.value = ""; };
+  const guard = (fn) => async () => { try { await fn(); } catch (e) { show(e.message); } };
+  const confirmReplace = async () => mode.value !== "replace" || confirmDlg(t("Datenbank ersetzen"), t("Alle vorhandenen Bücher in Buchlover werden gelöscht und durch den Import ersetzt. Fortfahren?"));
+  zip.onchange = guard(async () => {
+    const f = zip.files[0]; if (!f) return;
+    try {
+      if (!(await confirmReplace())) return;
+      show(t("Import läuft …")); show(await api("POST", `/api/import/upload/zip?mode=${mode.value}&skip=${skip.checked ? 1 : 0}`, f, true)); afterImport();
+    } finally { zip.value = ""; }
+  });
   v.append(h("div", { cls: "panel" }, h("h3", {}, t("Buchliebhaber-Datenbank importieren")),
     h("p", { cls: "hint" }, t("Ordner der Buchliebhaber-Installation (enthält WORK und PRIV), den WORK-Ordner selbst oder ein Backup-ZIP (z.B. C:\\backup\\20240101_1200_BLH_W.zip – zugehörige ZIPs werden automatisch mitgelesen). Übernommen werden Bücher, Cover, Mitwirkende inkl. Bilder und Biographien, Inhalte, Rezensionen, Verleih, Verkauf, Wunschliste, Web/Ablage, Schlagwörter, Zitate, Eigenschaften, Gruppen, Signaturen und Auswahllisten. Ablage-Einträge, die auf eBook-Dateien zeigen, werden als eBook-Pfad übernommen.")),
     h("div", { cls: "row" }, path,
-      h("button", { type: "button", title: t("Ordner wählen"), onclick: async () => { const d = await fileDialog({ start: path.value, dirMode: true }); if (d) path.value = d; } }, "📂"),
-      h("button", { onclick: async () => { localSet("importPath", path.value); show(t("Lese …")); const r = await api("POST", "/api/import/preview", { path: path.value }); show(`${t("Gefunden:")} ${r.work}\n` + r.tables.map((x) => `${t(x.label)}: ${typeof x.records === "number" ? nf(x.records) : x.records}`).join("\n") + `\n${t("Cover-Dateien:")} ${nf(r.covers)}\n${t("Autorenbilder:")} ${nf(r.author_images)}`); } }, t("Vorschau"))),
+      h("button", { type: "button", title: t("Ordner wählen"), onclick: async () => { const d = await fileDialog({ start: path.value, dirMode: true }); if (d) path.value = d; } }, icon("ordner", true)),
+      h("button", { onclick: guard(async () => { localSet("importPath", path.value); show(t("Lese …")); const r = await api("POST", "/api/import/preview", { path: path.value }); show(`${t("Gefunden:")} ${r.work}\n` + r.tables.map((x) => `${t(x.label)}: ${typeof x.records === "number" ? nf(x.records) : x.records}`).join("\n") + `\n${t("Cover-Dateien:")} ${nf(r.covers)}\n${t("Autorenbilder:")} ${nf(r.author_images)}`); }) }, t("Vorschau"))),
     h("div", { cls: "row" }, mode), h("label", { cls: "row" }, skip, t("Dubletten überspringen (gleiche ISBN/EAN oder gleicher Autor+Titel)")),
-    h("div", { cls: "row" }, h("button", { cls: "primary", onclick: async () => {
+    h("div", { cls: "row" }, h("button", { cls: "primary", onclick: guard(async () => {
       localSet("importPath", path.value);
-      if (mode.value === "replace" && !(await confirmDlg(t("Datenbank ersetzen"), t("Alle vorhandenen Bücher in Buchlover werden gelöscht und durch den Import ersetzt. Fortfahren?")))) return;
+      if (!(await confirmReplace())) return;
       show(t("Import läuft …")); const r = await api("POST", "/api/import/blh", { path: path.value, mode: mode.value, skip_duplicates: skip.checked }); show(r); afterImport();
-    } }, t("Importieren")), h("button", { onclick: () => zip.click() }, t("Backup-ZIP hochladen …")), zip), out));
+    }) }, t("Importieren")), h("button", { onclick: () => zip.click() }, t("Backup-ZIP hochladen …")), zip), out));
 
   // eBook-Bibliothek
   const edirs = h("textarea", { rows: 3, style: "width:100%", placeholder: t("ein Ordner pro Zeile, z.B. C:\\Users\\Name\\Documents\\eBooks") });
@@ -1458,7 +1530,8 @@ async function loadTools() {
   const scan = async (apply) => {
     await saveDirs();
     eOut.classList.remove("hidden"); eOut.textContent = t("Suche läuft …");
-    const r = await api("POST", "/api/ebooks/scan", { apply, create: apply && create.checked });
+    let r;
+    try { r = await api("POST", "/api/ebooks/scan", { apply, create: apply && create.checked }); } catch (e) { eOut.textContent = e.message; return; }
     lastScan = r;
     const lines = [`${t("Durchsuchte Ordner:")} ${r.dirs.join(" · ") || "–"}`, `${t("eBook-Dateien gefunden:")} ${nf(r.files)}`,
       `${t("passende Bücher ohne eBook:")} ${nf(r.matched.length)}`, `${t("ohne passendes Buch:")} ${nf(r.unmatched.length)}`];
@@ -1474,7 +1547,7 @@ async function loadTools() {
     h("p", { cls: "hint" }, t("Ordner mit eBooks (EPUB, PDF, MOBI, AZW3, TXT, CBZ …). „eBook finden“ im Buch sucht hier; der Abgleich ordnet Dateien über ISBN bzw. Titel und Autor den Büchern zu und kann für übrige Dateien neue Bücher mit Metadaten und Cover anlegen.")),
     edirs,
     h("div", { cls: "row wrap", style: "margin-top:6px" },
-      h("button", { onclick: async () => { const d = await fileDialog({ start: edirs.value.split("\n")[0] || "", dirMode: true }); if (d) { edirs.value = (edirs.value.trim() ? edirs.value.trim() + "\n" : "") + d; saveDirs(); } } }, "📂 " + t("Ordner hinzufügen …")),
+      h("button", { onclick: async () => { const d = await fileDialog({ start: edirs.value.split("\n")[0] || "", dirMode: true }); if (d) { edirs.value = (edirs.value.trim() ? edirs.value.trim() + "\n" : "") + d; saveDirs(); } } }, icon("ordner"), t("Ordner hinzufügen …")),
       h("button", { onclick: async () => { await saveDirs(); toast(t("Gespeichert")); } }, t("Speichern")),
       h("button", { onclick: () => scan(false) }, t("Abgleich – Vorschau")),
       h("button", { cls: "primary", onclick: async () => { if (!lastScan && !(await confirmDlg(t("eBooks zuordnen"), t("Ohne Vorschau zuordnen?")))) return; scan(true); } }, t("Zuordnen"))),

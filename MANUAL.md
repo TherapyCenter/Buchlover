@@ -36,7 +36,7 @@ this computer (`http://127.0.0.1:8765/`).
 ## Version and updates
 
 The installed version is shown at the top left next to “Buchlover” (e.g.
-`v1.2.0`) and under **Tools → Program version & updates**.
+`v1.3.0`) and under **Tools → Program version & updates**.
 
 At startup Buchlover asks GitHub whether a newer version exists – only the
 latest version number is requested, none of your data is sent. If there is an
@@ -52,9 +52,22 @@ update, a green **⬆ Update x.y.z** button appears. Click it to see what is new
 The automatic check can be switched off under **Tools → Program version &
 updates**; **Check for updates** then checks on demand.
 
+## Design, colour and symbols
+
+Click the **palette** at the top right or open **Tools → Appearance**. Every
+choice takes effect immediately and only for this workstation or browser:
+
+- **Design:** Modern (default, dark navigation on the left), Light, Classic (as
+  up to version 1.2, with tabs at the top), Compact, Soft or High contrast.
+- **Brightness:** light, dark or automatic like the operating system.
+- **Colour:** blue (default), petrol, green, olive, orange, red, bordeaux,
+  violet, mocha or graphite. High contrast uses its own fixed colours.
+- **Symbols:** Lines (default), Fine, Bold, Two-tone, Coloured tiles, Colourful
+  symbols or Text only.
+
 ## Language
 
-Choose the language in the selector at the top right (next to **◐**). The
+Choose the language in the selector at the top right (next to the palette). The
 interface reloads and remembers your choice. On first start the browser/system
 language is used. The interface, messages and the built-in default values
 (reading status, roles, properties …) are translated; your own data stays as
@@ -176,7 +189,7 @@ folders separately. In Docker, mount your eBooks (e.g. `./ebooks:/ebooks`, see
 
 ## Tools
 
-Import, eBook library, CSV/HTML export, **Create backup**, define the 30
+Appearance, import, eBook library, CSV/HTML export, **Create backup**, define the 30
 properties, settings (owner name, field labels, defaults, confirmations,
 currency, backup folder, shop links), pick lists and duplicate check.
 
